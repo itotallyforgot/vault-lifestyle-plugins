@@ -29,7 +29,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: itotallyforgot/.github/.github/workflows/ci-python-uv.yml@68e7dcf3c8c3a4fdd700bc52cad5d7b145ab40da
+    uses: itotallyforgot/.github/.github/workflows/ci-python-uv.yml@4e852f83efc4b6a81009bd0772fc53bea76652c5
     with:
       working-directory: lib
       # cov-floor gates the coverage the central reusable already measures.
@@ -42,7 +42,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: itotallyforgot/.github/.github/workflows/ci-python-uv.yml@68e7dcf3c8c3a4fdd700bc52cad5d7b145ab40da
+    uses: itotallyforgot/.github/.github/workflows/ci-python-uv.yml@4e852f83efc4b6a81009bd0772fc53bea76652c5
     with:
       working-directory: youtube
       # Baseline observed on ubuntu CI: 91.29% (1390 stmts, 121 missed).
@@ -53,7 +53,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: itotallyforgot/.github/.github/workflows/ci-python-uv.yml@68e7dcf3c8c3a4fdd700bc52cad5d7b145ab40da
+    uses: itotallyforgot/.github/.github/workflows/ci-python-uv.yml@4e852f83efc4b6a81009bd0772fc53bea76652c5
     with:
       working-directory: spotify
       # Baseline observed on ubuntu CI: 87.29% (118 stmts, 15 missed).
