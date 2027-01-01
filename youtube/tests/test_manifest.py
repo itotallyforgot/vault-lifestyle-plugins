@@ -366,3 +366,54 @@ def test_render_run_report_summarizes_findings_and_verification(tmp_path: Path) 
     assert "candidate_findings: 1" in report
     assert "verification_pending: 1" in report
     assert "raw/a-video.md" in report
+
+
+def _tiny_manifest(tmp_path: Path) -> RunManifest:
+    return new_manifest(
+        run_id="run-retry",
+        vault_path=tmp_path,
+        inputs=[WorkInput(kind="url", ref="https://youtu.be/abc12345678")],
+        options={},
+        items=[],
+    )
+
+
+def test_save_manifest_retries_transient_permission_error(tmp_path: Path, monkeypatch) -> None:
+    """Windows: a vault indexer can hold a freshly written file open for a moment,
+    making os.replace fail with PermissionError. Two transient failures must not
+    abort the batch."""
+    import vault_yt.manifest as m
+
+    real_replace = Path.replace
+    calls = {"n": 0}
+
+    def flaky_replace(self: Path, target: Path) -> Path:
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise PermissionError(5, "Access is denied")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", flaky_replace)
+    monkeypatch.setattr(m.time, "sleep", lambda _s: None)
+
+    path = default_manifest_path(tmp_path, "run-retry")
+    save_manifest(path, _tiny_manifest(tmp_path))
+
+    assert calls["n"] == 3
+    assert load_manifest(path).run_id == "run-retry"
+    assert not list(path.parent.glob("manifest.json.*.tmp"))
+
+
+def test_save_manifest_gives_up_after_bounded_retries(tmp_path: Path, monkeypatch) -> None:
+    import vault_yt.manifest as m
+
+    def always_denied(self: Path, target: Path) -> Path:
+        raise PermissionError(5, "Access is denied")
+
+    monkeypatch.setattr(Path, "replace", always_denied)
+    monkeypatch.setattr(m.time, "sleep", lambda _s: None)
+
+    path = default_manifest_path(tmp_path, "run-retry")
+    with pytest.raises(PermissionError):
+        save_manifest(path, _tiny_manifest(tmp_path))
+    assert not list(path.parent.glob("manifest.json.*.tmp"))

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import tempfile
+import time
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -188,6 +189,29 @@ def new_manifest(
     return replace(manifest, summary=_summary(items))
 
 
+# On Windows, os.replace fails with PermissionError (WinError 5 / sharing
+# violation) while another process holds the target open. A vault indexer
+# (e.g. the vault-retrieval-engine watcher) or an AV scanner reading the
+# manifest we wrote a moment ago is enough. Observed 2026-09-05 mid-batch.
+# The condition clears in milliseconds, so retry with capped backoff
+# (~3.5s total) before giving up.
+_REPLACE_ATTEMPTS = 8
+_REPLACE_BACKOFF_S = 0.05
+
+
+def _replace_with_retry(src: Path, dst: Path) -> None:
+    delay = _REPLACE_BACKOFF_S
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            src.replace(dst)
+            return
+        except PermissionError:
+            if attempt == _REPLACE_ATTEMPTS - 1:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 2, 1.0)
+
+
 def save_manifest(path: Path, manifest: RunManifest) -> Path:
     """Atomically save a manifest as stable, human-readable JSON."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -199,7 +223,7 @@ def save_manifest(path: Path, manifest: RunManifest) -> Path:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
             json.dump(payload, f, indent=2, sort_keys=True)
             f.write("\n")
-        tmp_path.replace(path)
+        _replace_with_retry(tmp_path, path)
     except BaseException:
         with contextlib.suppress(FileNotFoundError):
             tmp_path.unlink()
