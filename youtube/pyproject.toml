@@ -29,6 +29,7 @@ dev = [
 
 [project.scripts]
 vault-yt = "vault_yt.cli:main"
+vault-yt-intake = "vault_yt.intake:main"
 
 [build-system]
 requires = ["setuptools>=83.0.0"]
